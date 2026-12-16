@@ -69,10 +69,31 @@ html{scroll-behavior:smooth}body{line-height:1.5}.top{padding:12px 18px}.wrap{wi
 <details class="panel admin"><summary>Lead Manager (this browser only)</summary><p class="muted">Enquiries submitted on this device appear below. Records are stored only in this browser and are not shared with other devices or staff. Do not treat this as a secure multi-user CRM.</p><div class="admin-tools"><button class="btn dark" id="exportBtn" type="button">Export leads CSV</button><button class="btn light" id="clearBtn" type="button">Clear local leads</button></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>Section</th><th>Model</th><th>City</th><th>Contact</th><th>Message</th></tr></thead><tbody id="leadRows"></tbody></table></div></details>
 </main><footer>Customer Enquiry Desk · Please verify dealership affiliation and contact permissions before launch.</footer>
 <script>
-const $=s=>document.querySelector(s);const KEY='vehicle_enquiry_leads_v1';let leads=[];try{leads=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(leads))leads=[]}catch{leads=[]}
+const $=s=>document.querySelector(s);const KEY='vehicle_enquiry_leads_v1';const NOTIFICATION_API_URL=''; // Set only after the HTTPS backend is deployed and tested. Never put API credentials here.
+let leads=[];try{leads=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(leads))leads=[]}catch{leads=[]}
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){ $('#leadRows').innerHTML=leads.map(x=>'<tr><td>'+safe(x.date)+'</td><td>'+safe(x.name)+'</td><td>'+safe(x.phone)+'</td><td><span class="pill">'+safe(x.category)+'</span></td><td>'+safe(x.model)+'</td><td>'+safe(x.city)+'</td><td>'+safe(x.contact)+'</td><td>'+safe(x.message)+'</td></tr>').join('')||'<tr><td colspan="8">No enquiries stored on this device yet.</td></tr>'}
-$('#leadForm').addEventListener('submit',e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.date=new Date().toLocaleString('en-IN');leads.unshift(d);try{localStorage.setItem(KEY,JSON.stringify(leads));$('#formMessage').textContent='Thank you. Your enquiry has been saved on this device.';e.target.reset();render()}catch{$('#formMessage').textContent='Unable to save this enquiry in this browser. Please call our enquiry desk.'}});
+$('#leadForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,submit=form.querySelector('button[type="submit"]');
+ submit.disabled=true;submit.textContent='Submitting…';
+ const d=Object.fromEntries(new FormData(form));d.date=new Date().toLocaleString('en-IN');
+ let localSaved=false,notificationSent=false;
+ try{leads.unshift(d);localStorage.setItem(KEY,JSON.stringify(leads));localSaved=true;render()}catch{}
+ if(NOTIFICATION_API_URL){
+   try{
+     const response=await fetch(NOTIFICATION_API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+     const result=await response.json();
+     if(!response.ok||!result.ok)throw new Error(result.error||'Notification failed');
+     notificationSent=true;
+   }catch(error){console.error('WhatsApp notification failed:',error)}
+ }
+ if(localSaved&&notificationSent)$('#formMessage').textContent='Thank you. Enquiry saved on this device and WhatsApp notification accepted.';
+ else if(localSaved)$('#formMessage').textContent=NOTIFICATION_API_URL?'Enquiry saved on this device, but WhatsApp notification failed. Please call the enquiry desk.':'Enquiry saved on this device only. WhatsApp notification is not active yet.';
+ else if(notificationSent)$('#formMessage').textContent='Enquiry submitted and WhatsApp notification accepted.';
+ else $('#formMessage').textContent='Unable to save or notify. Please call our enquiry desk.';
+ form.reset();submit.disabled=false;submit.textContent='Submit Enquiry';
+});
 $('#exportBtn').onclick=()=>{if(!leads.length){alert('No leads to export on this device.');return}const keys=['date','name','phone','category','model','city','contact','message'];const csv=[keys.join(','),...leads.map(x=>keys.map(k=>'"'+String(x[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='vehicle-enquiries.csv';a.click();URL.revokeObjectURL(a.href)};
 $('#clearBtn').onclick=()=>{if(confirm('Delete all locally stored enquiry records from this browser?')){leads=[];localStorage.removeItem(KEY);render()}};render();
 const money=n=>'₹'+Math.round(Number(n)||0).toLocaleString('en-IN');
