@@ -33,19 +33,20 @@ html{scroll-behavior:smooth}body{line-height:1.5}.top{padding:12px 18px}.wrap{wi
     <div><label for="calcAc">Air-conditioned?</label><select id="calcAc"><option value="yes">Yes</option><option value="no">No</option></select></div>
     <div><label for="calcCc">Engine capacity (cc)</label><select id="calcCc"><option value="1000">Up to 1000 cc</option><option value="1500" selected>1001–1500 cc</option><option value="1501">Above 1500 cc</option></select></div>
     <div><label for="calcOd">Estimated own-damage rate (%)</label><input id="calcOd" type="number" min="0" max="10" step="0.1" value="2.5"></div>
+    <div><label for="calcRegistration">Registration fee + brokerage (₹)</label><input id="calcRegistration" type="number" min="0" value="4250" inputmode="numeric"></div>
     <div><label for="calcOther">Other dealer charges / HSRP / FASTag (₹)</label><input id="calcOther" type="number" min="0" value="0"></div>
   </div>
   <div class="calc-result" aria-live="polite">
     <dl>
       <dt>UP lifetime road tax</dt><dd id="outTax">—</dd>
-      <dt>Registration fee (LMV)</dt><dd id="outReg">₹600</dd>
+      <dt>Registration fee + brokerage</dt><dd id="outReg">₹4,250</dd>
       <dt>3-year third-party insurance</dt><dd id="outTp">—</dd>
       <dt>Estimated 1-year own-damage + GST</dt><dd id="outOd">—</dd>
       <dt>Other entered charges</dt><dd id="outOther">—</dd>
       <dt class="total">Estimated on-road total</dt><dd class="total" id="outTotal">—</dd>
     </dl>
   </div>
-  <p class="calc-note" id="calcMessage">Private non-transport car estimate for Kanpur Nagar. UP road-tax slabs shown here are 8% for non-AC cars up to ₹10 lakh, 9% for AC cars up to ₹10 lakh, and 11% above ₹10 lakh. Registration fee is based on the central LMV fee. Insurance is an illustration, not an insurer quote; own-damage rate is editable.</p>
+  <p class="calc-note" id="calcMessage">Private non-transport car estimate for Kanpur Nagar. UP road-tax slabs shown here are 8% for non-AC cars up to ₹10 lakh, 9% for AC cars up to ₹10 lakh, and 11% above ₹10 lakh. Registration + brokerage is estimated at ₹4,250 (editable; local range ₹4,000–₹4,500 as advised). Insurance is an illustration, not an insurer quote; own-damage rate is editable.</p>
   <p class="calc-note">This simplified calculator is not valid for True Value ownership transfer or commercial/transport vehicles, whose tax, permit, fitness and insurance rules differ. Final RTO/Vahan challan and insurer quote prevail.</p>
 </section>
 \n<div class="layout"><section class="panel" id="enquiry"><h2>Customer Enquiry Form</h2><p class="muted">Fields marked * are required.</p>
@@ -76,19 +77,19 @@ $('#exportBtn').onclick=()=>{if(!leads.length){alert('No leads to export on this
 $('#clearBtn').onclick=()=>{if(confirm('Delete all locally stored enquiry records from this browser?')){leads=[];localStorage.removeItem(KEY);render()}};render();
 const money=n=>'₹'+Math.round(Number(n)||0).toLocaleString('en-IN');
 function calculateOnRoad(){
- const category=$('#calcCategory').value, price=Math.max(0,Number($('#calcPrice').value)||0), ac=$('#calcAc').value==='yes', cc=Number($('#calcCc').value), odRate=Math.max(0,Math.min(10,Number($('#calcOd').value)||0))/100, other=Math.max(0,Number($('#calcOther').value)||0);
+ const category=$('#calcCategory').value, price=Math.max(0,Number($('#calcPrice').value)||0), ac=$('#calcAc').value==='yes', cc=Number($('#calcCc').value), odRate=Math.max(0,Math.min(10,Number($('#calcOd').value)||0))/100, registration=Math.max(0,Number($('#calcRegistration').value)||0), other=Math.max(0,Number($('#calcOther').value)||0);
  if(category!=='private'){
    ['outTax','outTp','outOd','outTotal'].forEach(id=>$('#'+id).textContent='Dealer quote required');
    $('#outReg').textContent='Category dependent';$('#outOther').textContent=money(other);
    $('#calcMessage').textContent=category==='used'?'Used-car road tax and ownership-transfer costs depend on the vehicle age, original registration, tax paid and transfer case. Please obtain a vehicle-specific quote.':'Commercial vehicle tax and insurance depend on vehicle class, GVW, permit and usage. Do not apply private-car rates.';
    return;
  }
- const rate=price>1000000?0.11:(ac?0.09:0.08), tax=price*rate, tp=cc<=1000?6521:(cc<=1500?10640:24596), od=price*odRate*1.18, reg=600+200, total=price+tax+reg+tp+od+other;
- $('#outTax').textContent=money(tax)+' ('+(rate*100).toFixed(0)+'%)';$('#outReg').textContent=money(reg)+' (₹600 RC + ₹200 smart-card assumption)';
+ const rate=price>1000000?0.11:(ac?0.09:0.08), tax=price*rate, tp=cc<=1000?6521:(cc<=1500?10640:24596), od=price*odRate*1.18, reg=registration, total=price+tax+reg+tp+od+other;
+ $('#outTax').textContent=money(tax)+' ('+(rate*100).toFixed(0)+'%)';$('#outReg').textContent=money(reg)+' (registration + brokerage; editable)';
  $('#outTp').textContent=money(tp);$('#outOd').textContent=money(od);$('#outOther').textContent=money(other);$('#outTotal').textContent=money(total);
  $('#calcMessage').textContent='Estimate for Kanpur Nagar private car. 3-year TP premium uses published base slabs; OD is an editable planning estimate of '+(odRate*100).toFixed(1)+'% of ex-showroom price plus 18% GST. Add-ons, PA cover, discounts, insurer pricing, HSRP/FASTag and dealer-specific fees may change the final amount.';
 }
-['calcCategory','calcPrice','calcAc','calcCc','calcOd','calcOther'].forEach(id=>$('#'+id).addEventListener('input',calculateOnRoad));
+['calcCategory','calcPrice','calcAc','calcCc','calcOd','calcRegistration','calcOther'].forEach(id=>$('#'+id).addEventListener('input',calculateOnRoad));
 calculateOnRoad();
 
 </script></body></html>
